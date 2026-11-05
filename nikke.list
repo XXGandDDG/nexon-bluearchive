@@ -1,13 +1,15 @@
 # NIKKE 港澳台服规则集
-DOMAIN,hmt-lobby.nikke-kr.com
-DOMAIN,hmt-match.nikke-kr.com
-DOMAIN,cloud.nikke-kr.com
-DOMAIN,sg-dr.intlgame.com
-DOMAIN-SUFFIX,nikke-kr.com
-DOMAIN-SUFFIX,nikke-en.com
-DOMAIN-SUFFIX,nikke-jp.com
-DOMAIN-SUFFIX,nikke.hotcool.tw
-DOMAIN-SUFFIX,nikke.gamamobi.com
-DOMAIN-SUFFIX,levelinfinite.com
-DOMAIN-SUFFIX,shiftup.co.kr
-DOMAIN-KEYWORD,nikke
+DOMAIN,ep1.facebook.com,游戏平台
+DOMAIN,ep2.facebook.com,游戏平台
+DOMAIN,hmt-lobby.nikke-kr.com,游戏平台
+DOMAIN,hmt-match.nikke-kr.com,游戏平台
+DOMAIN,cloud.nikke-kr.com,游戏平台
+DOMAIN,sg-dr.intlgame.com,游戏平台
+DOMAIN-SUFFIX,nikke-kr.com,游戏平台
+DOMAIN-SUFFIX,nikke-en.com,游戏平台
+DOMAIN-SUFFIX,nikke-jp.com,游戏平台
+DOMAIN-SUFFIX,nikke.hotcool.tw,游戏平台
+DOMAIN-SUFFIX,nikke.gamamobi.com,游戏平台
+DOMAIN-SUFFIX,levelinfinite.com,游戏平台
+DOMAIN-SUFFIX,shiftup.co.kr,游戏平台
+DOMAIN-KEYWORD,nikke,游戏平台
