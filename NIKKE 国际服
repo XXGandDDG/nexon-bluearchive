@@ -1,0 +1,23 @@
+# NAME: NIKKE 国际服
+# DESC: 胜利女神：NIKKE 国际服（iOS）抓包整理，用于 Loon 远程规则
+# SOURCE: Loon HAR 抓包 (2026-11-12)
+# 用法: 在 Loon 的 [Remote Rule] 中引用并指向你的"国际服游戏"策略组
+
+# ---- 核心：游戏大厅 / 资源 CDN（主要流量）----
+DOMAIN-SUFFIX,nikke-kr.com
+
+# ---- 核心：IEG 国际发行平台 (登录/公告/配置/数据上报/公告图片CDN) ----
+DOMAIN-SUFFIX,intlgame.com
+
+# ---- 游戏自带 Sentry 错误上报（DSN 由大厅下发）----
+DOMAIN,o428077.ingest.sentry.io
+
+# ---- 反作弊配置下载 (iedsafe) ----
+DOMAIN-SUFFIX,listdl.com
+
+# ---- 支付(Centauri)/日志上报，抓包时走的是 DIRECT；
+#      想让支付/日志出口地区与游戏一致可保留，不需要可删除下面两行 ----
+DOMAIN-SUFFIX,singaporepaya.com
+
+# ---- 崩溃上报 (CrashSight)，抓包时走 DIRECT 正常，默认不收录 ----
+# DOMAIN-SUFFIX,crashsight.wetest.net
