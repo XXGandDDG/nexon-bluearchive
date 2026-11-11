@@ -1,0 +1,12 @@
+# 棕色尘埃2 (BrownDust II) 规则
+# 来源：Loon 抓包整理，2026-11-12
+# 用法：Loon [Remote Rule] 引用，并指定策略组
+
+# 游戏主域名：API / 维护公告 / 资源下载 / 日志上报 / 事件推送
+DOMAIN-SUFFIX,bd2.pmang.cloud
+DOMAIN-SUFFIX,pmang.cloud
+
+# NEOWIZ 账号 / 登录 / 配置
+DOMAIN-SUFFIX,neonapi.com
+DOMAIN-SUFFIX,neowizplay.com
+DOMAIN,neon-file.akamaized.net
