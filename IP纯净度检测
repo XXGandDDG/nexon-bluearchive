@@ -1,0 +1,303 @@
+/*
+ * IPX 节点质量检测 for Surge
+ * API: https://ipx.al/json
+ * 仅展示 API 实际返回的字段；缺失字段不猜测、不补造。
+ */
+
+var API = "https://ipx.al/json";
+var markIP = String($argument || "false").toLowerCase() === "true";
+
+$httpClient.get({
+  url: API,
+  timeout: 15,
+  headers: { "Accept": "application/json" }
+}, function (error, response, data) {
+  if (error || !response || response.statusCode < 200 || response.statusCode >= 300) {
+    finishError("IPX 请求失败", error ? String(error) : "HTTP " + (response ? response.statusCode : "无响应"));
+    return;
+  }
+
+  var json;
+  try {
+    json = JSON.parse(data);
+  } catch (e) {
+    finishError("IPX 数据解析失败", "API 未返回有效 JSON");
+    return;
+  }
+
+  try {
+    var ip = first(json, [["ip"], ["query"], ["address"], ["data", "ip"]]);
+    var health = obj(json.health);
+    var native = obj(json.native);
+    var type = obj(json.type);
+    var network = obj(json.network);
+    var exposure = obj(json.exposure);
+    var ipdb = obj(json.ipdb);
+    var coverage = obj(health.coverage);
+
+    var score = numberOrNull(health.score);
+    var grade = textOrNull(health.grade) || gradeFromScore(score);
+    var typeName = translateType(type.verdict);
+    var nativeName = translateNative(native.verdict);
+    var location = locationSummary(json, ip);
+    var asn = asnSummary(json);
+    var riskLines = riskSummary(json.categories);
+    var scoreLines = deductionSummary(health.items);
+    var sourceLines = sourceSummary(json.sources);
+    var extraLines = ipdbSummary(ipdb);
+    var ports = arrayOrEmpty(exposure.ports);
+    var humanPct = numberOrNull(network.humanPct);
+
+    var lines = [];
+    lines.push("━━━━━━━━━━━━━━━━━━");
+    lines.push("IPX 节点质量报告");
+    lines.push("━━━━━━━━━━━━━━━━━━");
+
+    if (score !== null) {
+      lines.push("健康分：" + score + "/100  " + (grade || ""));
+    } else {
+      lines.push("健康分：暂无数据");
+    }
+    lines.push("IP 类型：" + (typeName || "暂无数据"));
+    lines.push("原生判定：" + (nativeName || "暂无数据"));
+    lines.push("数据覆盖：" + coverageText(coverage));
+
+    lines.push("");
+    lines.push("【出口与网络信息】");
+    lines.push("IP：" + (ip ? maskIP(String(ip), markIP) : "API 未返回"));
+    if (location) lines.push("定位：" + location);
+    if (asn) lines.push("ASN：" + asn);
+    if (humanPct !== null) lines.push("ASN 人类流量：" + humanPct + "%");
+    if (textOrNull(ipdb.rir_date)) lines.push("RIR 登记变更：" + ipdb.rir_date);
+
+    lines.push("");
+    lines.push("【风险检测】");
+    if (riskLines.length) {
+      lines = lines.concat(riskLines);
+    } else {
+      lines.push("风险分类：API 未提供明细");
+    }
+
+    if (ports.length || exposure.ports) {
+      lines.push("");
+      lines.push("【网络暴露面】");
+      lines.push("开放端口：" + (ports.length ? ports.join(", ") : "未发现"));
+    }
+
+    if (scoreLines.length) {
+      lines.push("");
+      lines.push("【健康分扣分明细】");
+      lines = lines.concat(scoreLines);
+    }
+
+    if (sourceLines.length) {
+      lines.push("");
+      lines.push("【多源定位】");
+      lines = lines.concat(sourceLines);
+    }
+
+    if (extraLines.length) {
+      lines.push("");
+      lines.push("【IP 数据库标记】");
+      lines = lines.concat(extraLines);
+    }
+
+    lines.push("");
+    lines.push("模型：" + (textOrNull(health.model) || "未提供"));
+    lines.push("数据来源：ipx.al · 仅供网络质量参考");
+    lines.push("更新时间：" + formatDate(new Date()));
+
+    var title = score === null ? "节点 IP 质量报告" : "IPX " + score + "分 · " + (grade || "检测完成");
+    var color = score === null ? "#8E8E93" : score >= 85 ? "#34C759" : score >= 70 ? "#30B0C7" : score >= 50 ? "#FF9F0A" : "#FF453A";
+    $done({
+      title: title,
+      content: lines.join("\n"),
+      icon: score === null ? "network" : score >= 70 ? "checkmark.seal.fill" : "exclamationmark.triangle.fill",
+      "title-color": color
+    });
+  } catch (e) {
+    finishError("IPX 报告生成失败", String(e));
+  }
+});
+
+function finishError(title, detail) {
+  $done({
+    title: title,
+    content: "无法生成检测报告\n原因：" + detail + "\n请检查策略组是否可用，或稍后手动刷新。",
+    icon: "network.slash",
+    "title-color": "#FF453A"
+  });
+}
+
+function obj(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+function arrayOrEmpty(value) {
+  return Array.isArray(value) ? value : [];
+}
+function textOrNull(value) {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value === "object") return null;
+  return String(value);
+}
+function numberOrNull(value) {
+  if (value === undefined || value === null || value === "") return null;
+  var n = Number(value);
+  return isFinite(n) ? n : null;
+}
+function first(root, paths) {
+  for (var i = 0; i < paths.length; i++) {
+    var value = root;
+    for (var j = 0; j < paths[i].length; j++) {
+      if (value === null || value === undefined) { value = null; break; }
+      value = value[paths[i][j]];
+    }
+    if (value !== undefined && value !== null && value !== "") return value;
+  }
+  return null;
+}
+function gradeFromScore(score) {
+  if (score === null) return "";
+  if (score >= 85) return "A+ 极佳";
+  if (score >= 70) return "A 良好";
+  if (score >= 50) return "B 一般";
+  if (score >= 30) return "C 较差";
+  return "D 高风险";
+}
+function translateType(value) {
+  var map = {
+    isp: "家宽", mobile: "移动网络", edu: "教育网",
+    business: "企业网络", hosting: "机房 / 数据中心", pseudo: "疑似伪家宽"
+  };
+  return map[value] || textOrNull(value);
+}
+function translateNative(value) {
+  if (value === "native") return "原生 IP";
+  if (value === "broadcast") return "广播 IP";
+  return textOrNull(value);
+}
+function maskIP(ip, enabled) {
+  if (!enabled) return ip;
+  if (ip.indexOf(".") >= 0) {
+    var p = ip.split(".");
+    return p.length === 4 ? p[0] + "." + p[1] + ".*.*" : ip;
+  }
+  if (ip.indexOf(":") >= 0) {
+    var p6 = ip.split(":");
+    return p6.slice(0, 2).join(":") + ":*:*:*:*:*:*";
+  }
+  return ip;
+}
+function locationSummary(json) {
+  var country = first(json, [["country"], ["geo", "country"], ["location", "country"]]);
+  var city = first(json, [["city"], ["geo", "city"], ["location", "city"]]);
+  var region = first(json, [["region"], ["geo", "region"], ["location", "region"]]);
+  var parts = [];
+  if (textOrNull(country)) parts.push(country);
+  if (textOrNull(region) && region !== country) parts.push(region);
+  if (textOrNull(city)) parts.push(city);
+  return parts.join(" · ");
+}
+function asnSummary(json) {
+  var asn = first(json, [["asn", "asn"], ["asn", "number"], ["network", "asn"], ["asn"]]);
+  var org = first(json, [["asn", "org"], ["asn", "organization"], ["asn", "holder"], ["organization"], ["org"]]);
+  var prefix = first(json, [["asn", "prefix"], ["network", "prefix"], ["prefix"]]);
+  var parts = [];
+  if (asn !== null) parts.push(String(asn).indexOf("AS") === 0 ? asn : "AS" + asn);
+  if (org) parts.push(org);
+  if (prefix) parts.push(prefix);
+  return parts.join(" · ");
+}
+function coverageText(coverage) {
+  var intel = numberOrNull(coverage.intel);
+  var parts = [];
+  if (intel !== null) parts.push(intel + " 个情报源响应");
+  if (coverage.low === true) parts.push("数据不足");
+  if (coverage.typeFromCache === true) parts.push("类型沿用缓存");
+  return parts.length ? parts.join("，") : "未提供覆盖信息";
+}
+function riskSummary(categories) {
+  var lines = [];
+  var keys = Object.keys(obj(categories));
+  var labels = {
+    proxy: "代理", vpn: "VPN", tor: "Tor", abuse: "滥用",
+    icloud: "iCloud 中继", relay: "中继", crawler: "爬虫",
+    blacklist: "黑名单", dnsbl: "DNSBL", datacenter: "机房"
+  };
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i];
+    var value = categories[key];
+    var state = statusText(value);
+    if (state !== null) lines.push((labels[key] || key) + "：" + state);
+  }
+  return lines;
+}
+function statusText(value) {
+  if (value === true) return "命中";
+  if (value === false) return "未命中";
+  if (value === null || value === undefined) return null;
+  if (typeof value === "object") {
+    if (typeof value.hit === "boolean") return value.hit ? "命中" : "未命中";
+    if (typeof value.detected === "boolean") return value.detected ? "命中" : "未命中";
+    if (value.count !== undefined) return "数量 " + value.count;
+    return null;
+  }
+  return String(value);
+}
+function deductionSummary(items) {
+  var result = [];
+  items = arrayOrEmpty(items);
+  for (var i = 0; i < items.length; i++) {
+    var item = obj(items[i]);
+    var label = textOrNull(item.label) || textOrNull(item.name) || "风险项目";
+    var pts = numberOrNull(item.pts);
+    var src = textOrNull(item.src);
+    result.push("−" + (pts === null ? "?" : pts) + " " + label + (src ? "（" + src + "）" : ""));
+  }
+  return result;
+}
+function sourceSummary(sources) {
+  var result = [];
+  sources = arrayOrEmpty(sources);
+  for (var i = 0; i < sources.length; i++) {
+    var s = obj(sources[i]);
+    var name = textOrNull(s.name) || textOrNull(s.source) || textOrNull(s.provider) || ("来源 " + (i + 1));
+    var country = textOrNull(s.country);
+    var city = textOrNull(s.city);
+    var asn = textOrNull(s.asn);
+    var detail = [];
+    if (country) detail.push(country);
+    if (city) detail.push(city);
+    if (asn) detail.push(asn);
+    result.push(name + "：" + (detail.length ? detail.join(" / ") : "已响应"));
+  }
+  return result;
+}
+function ipdbSummary(ipdb) {
+  var result = [];
+  var fields = [
+    ["datacenter", "机房段库"],
+    ["geofeed", "运营商 Geofeed"],
+    ["vpn", "官方 VPN / 隐私中继"],
+    ["crawler", "官方爬虫段"],
+    ["scanner", "已知扫描器"],
+    ["tor_relay", "Tor 中继目录"],
+    ["corp_proxy", "企业安全代理"]
+  ];
+  for (var i = 0; i < fields.length; i++) {
+    var value = obj(ipdb[fields[i][0]]);
+    if (Object.keys(value).length) {
+      var provider = textOrNull(value.provider);
+      var detail = provider ? "命中 · " + provider : "命中";
+      if (value.country) detail += " · " + value.country;
+      if (value.city) detail += " " + value.city;
+      result.push(fields[i][1] + "：" + detail);
+    }
+  }
+  return result;
+}
+function formatDate(date) {
+  function pad(n) { return n < 10 ? "0" + n : String(n); }
+  return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
+    " " + pad(date.getHours()) + ":" + pad(date.getMinutes());
+}
