@@ -1,0 +1,23 @@
+# 白银之城（港澳台服）Surge 规则
+# 来源：2026-12-14 实机抓包分析（5分48秒，5670包）
+# 用法：把策略名「白银之城」换成你自己的港澳台节点/策略组名
+# 关键：游戏服走 TCP+UDP 30010 端口，节点必须支持 UDP 转发（udp-relay=true）
+# 放置位置：放在 GEOIP,CN,DIRECT 和 FINAL 之前
+
+# 游戏服（网关，TCP+UDP 30010）+ 目录/公告/热更新/全球调度
+DOMAIN-SUFFIX,silverpalacegame.com,白银之城
+
+# 账号登录 / 合规 / 日志 / 数据采集
+DOMAIN-SUFFIX,elementagames.com,白银之城
+
+# 乐元素配置 / 客服
+DOMAIN-SUFFIX,happyelements.com,白银之城
+
+# 港澳台发行登录
+DOMAIN-SUFFIX,oceangames.com,白银之城
+
+# 腾讯 WeTest 性能采集（可走游戏策略，也可单独 REJECT，不影响游玩）
+DOMAIN,ios.perfsight.wetest.net,白银之城
+
+# 兜底：游戏服 IP 段（腾讯云，抓包时 gatesvr01/02、dir 均在此段，IP 可能变动）
+IP-CIDR,43.152.118.0/23,白银之城,no-resolve
